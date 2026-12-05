@@ -1,16 +1,20 @@
 # Bot KIP-K
 
-Prototipe bot WhatsApp yang menjawab pertanyaan yang sering diajukan (FAQ) mahasiswa penerima KIP-Kuliah secara otomatis untuk Forum KIP-Kuliah UNJ. Jawaban dikelola Divisi Humas langsung di Google Sheets, tanpa perlu coding. Dikembangkan sebagai Proyek Akhir Mata Kuliah Manajemen Proyek.
+Prototipe bot Telegram dan WhatsApp yang menjawab pertanyaan yang sering diajukan (FAQ) mahasiswa penerima KIP-Kuliah secara otomatis untuk Forum KIP-Kuliah UNJ. Jawaban dikelola Divisi Humas langsung di Google Sheets, tanpa perlu coding. Dikembangkan sebagai Proyek Akhir Mata Kuliah Manajemen Proyek.
 
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram_Bot_API-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp_Cloud_API-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![Google Sheets](https://img.shields.io/badge/Google_Sheets-34A853?style=for-the-badge&logo=googlesheets&logoColor=white)
 
 > **Status:** tahap pengembangan. Sisi Dev A (webhook, WA Client, koneksi Google Sheets, FAQ Store, entry Vercel dan VPS) dan alur percakapan Dev B (`src/flow/`) sudah diimplementasikan. Teks balasan masih draf sampai ada teks final dari Divisi Humas, dan integrasi dengan kredensial asli belum dilakukan.
 
+> **Kanal demo: Telegram.** Akun bisnis Meta untuk WhatsApp Cloud API terkunci, dan pemulihannya mensyaratkan verifikasi bisnis dengan dokumen legal organisasi. Demo memakai Telegram, dengan pesan sambutan WhatsApp Business forum sebagai jembatan bagi mahasiswa. Kode WhatsApp tetap ada dan dipilih lewat `CHANNEL=whatsapp`. Lihat [`docs/telegram.md`](docs/telegram.md).
+
 ## Fitur
 
+- **Tombol tanpa mengetik (Telegram)**: menu kategori, daftar pertanyaan, dan jawaban dibuka dengan menekan tombol. Navigasi mengganti isi pesan menu sehingga chat tetap rapi
 - **Sapaan dan menu**: daftar FAQ aktif yang dipilih dengan mengetik nomornya, disertai notice privasi
 - **Pencocokan kata kunci**: pertanyaan bebas dicocokkan ke FAQ dengan skor kata kunci
 - **Fallback**: balasan untuk pesan yang tidak dikenali, pesan selain teks, dan saat sistem gangguan
@@ -21,14 +25,14 @@ Prototipe bot WhatsApp yang menjawab pertanyaan yang sering diajukan (FAQ) mahas
 ## Tech Stack
 
 - **Runtime:** Node.js 22.12 atau lebih baru, JavaScript
-- **Kanal:** WhatsApp Cloud API (Meta)
+- **Kanal:** Telegram Bot API (demo) dan WhatsApp Cloud API (Meta), dipilih lewat `CHANNEL`
 - **Data & admin panel:** Google Sheets (`googleapis`, akses read-only)
 - **Hosting:** Vercel Hobby untuk demo (Track A), VPS Indonesia untuk produksi (Track B)
 - **Testing:** Vitest
 
 ## Arsitektur
 
-Satu server Node.js menerima webhook dari WhatsApp, mengambil FAQ dari Google Sheets (dengan cache di memori), lalu mengirim balasan lewat WhatsApp Cloud API.
+Satu server Node.js menerima webhook dari Telegram atau WhatsApp, mengambil FAQ dari Google Sheets (dengan cache di memori), lalu mengirim balasan lewat API kanal tersebut. Alur percakapan tidak bergantung kanal: adapter Telegram dan WhatsApp sama-sama mengubah pesan masuk menjadi `ctx` dan mengirim hasil `handleMessage`.
 
 Pembagian tanggung jawab:
 
@@ -39,14 +43,17 @@ Kontrak antara keduanya:
 
 ```js
 // Dev A -> Dev B: pesan masuk yang sudah dirapikan
-ctx = { messageId, from, type: 'text' | 'other', text, timestamp }
+ctx = { messageId, from, type: 'text' | 'other' | 'pilihan', text, aksi?, timestamp }
+// type 'pilihan' = tombol ditekan (hanya Telegram), aksi: 'menu' | 'kategori:<i>' | 'faq:<id>'
 
 // Dev A -> Dev B: dependensi yang dipinjamkan
-deps = { faqStore: { getAll(): Promise<Faq[]> } }
-Faq  = { id: number, kategori: string, keywords: string[], jawaban: string }
+deps = { faqStore: { getAll(): Promise<Faq[]> }, kanal: 'whatsapp' | 'telegram' }
+Faq  = { id: number, kategori: string, pertanyaan: string, keywords: string[], jawaban: string }
 
 // Dev B -> Dev A: hasil
-handleMessage(ctx, deps): Promise<{ body: string }>
+handleMessage(ctx, deps): Promise<{ body: string, tombol?: Tombol[][] }>
+Tombol = { label: string, aksi: string, ganti?: boolean }
+// tombol hanya diisi pada kanal yang mendukungnya (Telegram). WhatsApp tetap { body }.
 ```
 
 ## Struktur Project
@@ -57,26 +64,36 @@ server.js                   [A] entry VPS (Track B), node:http
 scripts/
   cek-sheets.js             [A] cek koneksi Google Sheets
   cek-wa.js                 [A] kirim pesan uji lewat Cloud API
-  chat.js                   [B] simulator chat lokal dari CSV
+  telegram.js               [A] cek token, isi profil bot, pasang/lepas webhook
+  polling-telegram.js       [A] jalankan bot Telegram dari laptop (long polling)
+  chat.js                   [B] simulator chat lokal dari CSV (--telegram untuk tombol)
   csv.js                    [B] pembaca CSV ekspor Sheet
   contoh-faq.csv            [B] FAQ contoh untuk simulator
 src/
   app.js                    [A] menyusun semua komponen (dipakai kedua entry)
   config.js                 [A] baca dan validasi .env
   logger.js                 [A] log JSON, nomor pengirim disamarkan
-  webhook/handler.js        [A] GET verifikasi, POST terima, balas
+  webhook/pemroses.js       [A] inti bersama: penjaga duplikat, handler, pesan darurat
+  webhook/handler.js        [A] WhatsApp: GET verifikasi, POST terima, balas
   webhook/signature.js      [A] HMAC dari raw body
   webhook/payload.js        [A] payload WhatsApp menjadi ctx
   webhook/duplikat.js       [A] penjaga pesan ganda
   webhook/nodeAdapter.js    [A] jembatan node:http ke Request/Response
   wa/client.js              [A] sendText() ke Cloud API
+  telegram/webhook.js       [A] Telegram: cek secret token, terima update
+  telegram/payload.js       [A] update Telegram menjadi ctx
+  telegram/client.js        [A] sendMessage, editMessageText, tombol inline
+  telegram/balas.js         [A] jawab tombol, ganti pesan menu atau kirim baru
+  telegram/polling.js       [A] getUpdates untuk mode polling
+  telegram/format.js        [A] *tebal* ala WhatsApp menjadi HTML Telegram
   data/sheets.js            [A] pembaca Google Sheets
   data/parseFaq.js          [A] baris Sheet menjadi daftar FAQ
   data/faqStore.js          [A] cache + getAll()
   flow/handleMessage.js     [B] pintu masuk handler
   flow/normalize.js         [B] normalisasi teks
   flow/matcher.js           [B] skor kata kunci
-  flow/messages.js          [B] teks sapaan, fallback, privasi
+  flow/messages.js          [B] teks sapaan, fallback, privasi per kanal
+  flow/tampilan.js          [B] tampilan bertombol: menu, kategori, jawaban
 test/                       Vitest, semua tanpa jaringan
 docs/                       deploy dan audit keamanan
 .env.example                nama variabel, tanpa nilai
@@ -106,8 +123,11 @@ Salin `.env.example` menjadi `.env`, lalu isi variabel berikut:
 
 | Variabel | Keterangan |
 |---|---|
+| `CHANNEL` | `telegram` atau `whatsapp`. Opsional, default `whatsapp` |
+| `TELEGRAM_BOT_TOKEN` | Token dari @BotFather. Wajib bila `CHANNEL=telegram` |
+| `TELEGRAM_WEBHOOK_SECRET` | Rahasia buatan sendiri (16–256 karakter, `openssl rand -hex 32`) untuk header webhook dan penyamaran ID di log. Wajib bila `CHANNEL=telegram` |
 | `WA_VERIFY_TOKEN` | Cek GET webhook, harus sama dengan Verify Token di dashboard Meta |
-| `WA_APP_SECRET` | Kunci HMAC untuk verifikasi signature |
+| `WA_APP_SECRET` | (WhatsApp) Kunci HMAC untuk verifikasi signature |
 | `WA_ACCESS_TOKEN` | Bearer token untuk mengirim balasan |
 | `WA_PHONE_NUMBER_ID` | Nomor pengirim bot (Phone Number ID) |
 | `GOOGLE_SA_JSON` | Kredensial Service Account: JSON satu baris, atau hasil base64 dari file JSON-nya (`base64 -w0 service-account.json`) |
@@ -158,13 +178,29 @@ Atau jalankan test dalam mode watch selama development:
 pnpm test:watch
 ```
 
-Coba alur percakapan di terminal, tanpa WhatsApp dan tanpa kredensial:
+Coba alur percakapan di terminal, tanpa WhatsApp/Telegram dan tanpa kredensial:
 
 ```bash
 pnpm chat
 ```
 
+Atau dengan tombol seperti di Telegram (tekan tombol dengan mengetik `#1`, `#2`, dan seterusnya):
+
+```bash
+pnpm chat --telegram
+```
+
 Secara bawaan simulator memakai `scripts/contoh-faq.csv`. Untuk mencoba isi FAQ sendiri, unduh tab FAQ lewat **File > Download > Comma-separated values (.csv)** di Google Sheets, lalu jalankan `pnpm chat path/ke/berkas.csv`. Ketik `/bukan-teks` untuk meniru stiker atau gambar, dan `keluar` untuk berhenti. Setelah CSV diubah, jalankan ulang simulatornya.
+
+Jalankan bot Telegram sungguhan dari laptop, tanpa domain atau tunnel (langkah membuat bot ada di [`docs/telegram.md`](docs/telegram.md)):
+
+```bash
+pnpm telegram cek
+```
+
+```bash
+pnpm dev:telegram
+```
 
 Pastikan koneksi ke Google Sheets dan WhatsApp sudah benar:
 
@@ -183,6 +219,7 @@ Server mendengarkan di `http://localhost:3000`. Untuk menerima webhook dari Meta
 
 ## Deploy dan Keamanan
 
+- Membuat bot Telegram, mode polling, webhook, dan jembatan dari WhatsApp forum: [`docs/telegram.md`](docs/telegram.md)
 - Langkah deploy Vercel (Track A) dan VPS (Track B), serta setup webhook di Meta: [`docs/deploy.md`](docs/deploy.md)
 - Hasil audit keamanan, risiko yang tersisa, dan checklist sebelum merge ke `main`: [`docs/audit-keamanan.md`](docs/audit-keamanan.md)
 
@@ -204,10 +241,12 @@ Server mendengarkan di `http://localhost:3000`. Untuk menerima webhook dari Meta
 - [x] Teks sapaan, fallback, dan notice privasi (draf)
 - [ ] Teks final dari Divisi Humas: kalimat balasan, kata sapaan, jam layanan dan kontak admin
 - [x] Unit test Vitest untuk `flow/*`
+- [x] Adapter Telegram dengan tombol inline dan mode polling
 - [ ] Integrasi end-to-end dan deploy ke Vercel Hobby
 - [ ] QA dan UAT bersama Forum KIP-Kuliah UNJ
 
 ## Batasan
 
-- Prototipe ini memakai nomor uji WhatsApp dari Meta, yang hanya bisa mengirim pesan ke nomor penguji yang terdaftar.
+- Kanal WhatsApp memakai nomor uji dari Meta, yang hanya bisa mengirim pesan ke nomor penguji yang terdaftar, dan saat ini tidak bisa dipakai karena akun bisnis Meta terkunci.
+- Bot Telegram hanya melayani chat pribadi, tidak membalas di grup.
 - Hanya pesan teks yang didukung.

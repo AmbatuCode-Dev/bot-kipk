@@ -23,6 +23,11 @@ Cakupan: `api/`, `server.js`, `src/app.js`, `src/config.js`, `src/logger.js`, `s
 | Balasan memicu pengambilan tautan oleh WhatsApp | `preview_url: false` | `client.js` |
 | Sheets lambat atau mati menahan semua pesan | Timeout 8 detik, satu pembacaan bersama untuk permintaan bersamaan, jeda sebelum mencoba lagi, dan cache lama | `sheets.js`, `faqStore.js` |
 | Konfigurasi salah baru ketahuan saat produksi | Validasi saat startup dengan pesan yang hanya menyebut nama variabel | `config.js` |
+| Webhook Telegram palsu | Header `X-Telegram-Bot-Api-Secret-Token` dibandingkan dengan `timingSafeEqual` sebelum body dibaca. Rahasia minimal 16 karakter, divalidasi saat startup | `src/telegram/webhook.js`, `config.js` |
+| Token bot Telegram bocor lewat error | Token ada di URL Bot API, jadi error jaringan dibungkus tanpa URL maupun error asli, dan deskripsi error Telegram membuang deretan angka panjang | `src/telegram/client.js` |
+| Isi Sheet ditafsirkan sebagai HTML di Telegram | Seluruh teks di-escape sebelum `*tebal*` diubah menjadi `<b>`. Pratinjau tautan dimatikan | `src/telegram/format.js`, `client.js` |
+| Data tombol dimanipulasi | `callback_data` hanya diterima bila cocok pola `menu`, `kategori:<angka>`, atau `faq:<angka>`. Selain itu diarahkan ke menu | `src/telegram/payload.js` |
+| Bot disalahgunakan di grup | Hanya chat pribadi yang dilayani. Pesan dari bot lain dan pesan yang diedit diabaikan | `src/telegram/payload.js` |
 | Rahasia ikut ter-commit | `.gitignore` mencakup `.env*` dan pola kunci Service Account. Pemindaian pola kunci pada seluruh pohon kode tidak menemukan rahasia | `.gitignore` |
 
 ## Dependency
@@ -48,7 +53,7 @@ Cakupan: `api/`, `server.js`, `src/app.js`, `src/config.js`, `src/logger.js`, `s
 - [ ] Semua test hijau: `pnpm test`
 - [ ] `pnpm audit --prod` bersih
 - [ ] `pnpm cek:sheets` berhasil dengan kredensial produksi
-- [ ] `pnpm cek:wa <nomor penguji>` berhasil
+- [ ] `pnpm cek:wa <nomor penguji>` berhasil (kanal WhatsApp), atau `pnpm telegram cek` menunjukkan webhook terpasang tanpa error (kanal Telegram)
 - [ ] Verifikasi webhook di Meta berhasil dan pesan uji dibalas
 - [ ] Log produksi tidak memuat isi pesan maupun nomor asli
 - [ ] Nilai `.env` produksi hanya ada di hosting, tidak ada di repositori maupun riwayat commit

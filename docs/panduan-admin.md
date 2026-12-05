@@ -1,6 +1,6 @@
 # Panduan Admin FAQ Bot
 
-Panduan ini untuk **Divisi Humas Forum KIP-Kuliah UNJ** yang mengelola isi bot WhatsApp lewat Google Sheets. Tidak perlu coding: cukup ubah baris di tab `FAQ`, dan bot memakai isi terbaru sekitar **1 menit** kemudian.
+Panduan ini untuk **Divisi Humas Forum KIP-Kuliah UNJ** yang mengelola isi bot FAQ (Telegram, dan WhatsApp bila diaktifkan) lewat Google Sheets. Tidak perlu coding: cukup ubah baris di tab `FAQ`, dan bot memakai isi terbaru sekitar **1 menit** kemudian.
 
 ## Yang Paling Penting
 
@@ -32,6 +32,8 @@ Dari contoh di atas, mahasiswa yang mengetik "menu" akan melihat:
 
 Baris 4 tidak muncul karena Aktif-nya `FALSE`.
 
+Di **Telegram**, mahasiswa tidak perlu mengetik. Menu tampil sebagai tombol per kategori (`Pencairan (2)`, `Syarat (1)`), lalu tombol per pertanyaan, lalu jawaban. Isi tombol diambil dari kolom yang sama, jadi tidak ada yang perlu diisi tambahan.
+
 Bot hanya membaca kolom **A sampai F**. Kolom G dan seterusnya boleh dipakai untuk catatan internal Humas, misalnya tanggal terakhir diperbarui.
 
 ## Cara Mengisi Tiap Kolom
@@ -52,7 +54,7 @@ Bot hanya membaca kolom **A sampai F**. Kolom G dan seterusnya boleh dipakai unt
 
 - Kalimat tanya singkat yang tampil sebagai pilihan di menu.
 - **Wajib diisi.** Baris tanpa pertanyaan tidak dipakai bot.
-- Usahakan **paling banyak 60 karakter** supaya menu tetap rapi di layar HP.
+- Usahakan **paling banyak 45 karakter** supaya menu tetap rapi di layar HP. Di Telegram, label tombol yang lebih panjang dipotong dengan "…" (kalimat lengkapnya tetap tampil di atas tombol).
 
 ### Kata Kunci
 
@@ -61,12 +63,12 @@ Dipakai bot untuk menjawab pertanyaan yang diketik bebas. Pisahkan dengan koma. 
 ### Teks Jawaban
 
 - Boleh beberapa baris (tekan `Alt+Enter` di dalam sel untuk baris baru).
-- Format WhatsApp bisa dipakai: `*tebal*`, `_miring_`.
+- Teks tebal ditulis `*seperti ini*`, dan tampil tebal di WhatsApp maupun Telegram. Format lain (`_miring_`) hanya berlaku di WhatsApp.
 - Batasnya sekitar **4.000 karakter**. Jawaban yang lebih panjang akan dipotong, jadi pecah menjadi beberapa FAQ kalau terlalu panjang.
 - **Wajib diisi.** Baris tanpa jawaban tidak dipakai bot.
 - **Jangan isi data pribadi** mahasiswa (nama, NIM, nomor HP, nomor rekening, dan sejenisnya).
 
-Bot otomatis menambahkan "Ketik *menu* untuk melihat daftar pertanyaan lain." di akhir setiap jawaban, jadi tidak perlu ditulis.
+Bot otomatis menambahkan kalimat penutup dan (di Telegram) tombol kembali ke menu di akhir setiap jawaban, jadi tidak perlu ditulis.
 
 ### Aktif
 
@@ -99,10 +101,10 @@ Bot mencocokkan **kata utuh**, bukan potongan kata. FAQ dengan kata kunci paling
 
 ## Mengecek Hasil Perubahan
 
-Tunggu sekitar 1 menit setelah mengubah Sheet, lalu dari nomor penguji:
+Tunggu sekitar 1 menit setelah mengubah Sheet, lalu dari akun penguji:
 
-1. Kirim `menu`. Pastikan FAQ yang baru muncul di kategori yang benar.
-2. Ketik nomornya. Pastikan jawabannya sesuai.
+1. Kirim `menu` (atau tekan **📋 Menu utama** di Telegram). Pastikan FAQ yang baru muncul di kategori yang benar.
+2. Ketik nomornya atau tekan tombolnya. Pastikan jawabannya sesuai.
 3. Ketik pertanyaan bebas seperti yang biasa ditanyakan mahasiswa. Pastikan bot memilih FAQ yang tepat. Kalau salah, tambah atau perbaiki Kata Kunci.
 
 ## Jangan Lakukan

@@ -1,5 +1,7 @@
 # Panduan Deploy
 
+> Untuk kanal Telegram (`CHANNEL=telegram`), membuat bot dan memasang webhook dijelaskan di [`telegram.md`](telegram.md). Bagian Vercel, VPS, dan Google Sheets di bawah tetap berlaku; bagian Meta hanya untuk kanal WhatsApp.
+
 Kode yang sama dijalankan di dua lingkungan lewat dua entry yang berbeda:
 
 | | Track A: demo | Track B: produksi |
