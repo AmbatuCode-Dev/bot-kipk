@@ -4,16 +4,17 @@
  * bukan baru muncul ketika pesan pertama masuk.
  */
 
-const VARIABEL_WAJIB = [
-  'WA_VERIFY_TOKEN',
-  'WA_APP_SECRET',
-  'WA_ACCESS_TOKEN',
-  'WA_PHONE_NUMBER_ID',
-  'GOOGLE_SA_JSON',
-  'SHEET_ID',
-];
+/** Kanal yang didukung. Dipilih lewat variabel CHANNEL. */
+export const DAFTAR_KANAL = Object.freeze(['whatsapp', 'telegram']);
+
+const VARIABEL_WAJIB_UMUM = ['GOOGLE_SA_JSON', 'SHEET_ID'];
+const VARIABEL_WAJIB_KANAL = Object.freeze({
+  whatsapp: ['WA_VERIFY_TOKEN', 'WA_APP_SECRET', 'WA_ACCESS_TOKEN', 'WA_PHONE_NUMBER_ID'],
+  telegram: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET'],
+});
 
 const BAWAAN = Object.freeze({
+  CHANNEL: 'whatsapp',
   WA_API_VERSION: 'v25.0',
   SHEET_TAB: 'FAQ',
   FAQ_CACHE_TTL: 60,
@@ -77,13 +78,17 @@ function bacaKredensial(mentah) {
 
 function ringkas(config) {
   return {
-    wa: {
-      verifyToken: DISAMARKAN,
-      appSecret: DISAMARKAN,
-      accessToken: DISAMARKAN,
-      phoneNumberId: config.wa.phoneNumberId,
-      apiVersion: config.wa.apiVersion,
-    },
+    kanal: config.kanal,
+    ...(config.wa && {
+      wa: {
+        verifyToken: DISAMARKAN,
+        appSecret: DISAMARKAN,
+        accessToken: DISAMARKAN,
+        phoneNumberId: config.wa.phoneNumberId,
+        apiVersion: config.wa.apiVersion,
+      },
+    }),
+    ...(config.telegram && { telegram: { botToken: DISAMARKAN, webhookSecret: DISAMARKAN } }),
     google: {
       credentials: { client_email: config.google.credentials.client_email, private_key: DISAMARKAN },
       sheetId: config.google.sheetId,
@@ -119,19 +124,36 @@ export function loadConfig(env = process.env) {
     }
   };
 
-  const hilang = VARIABEL_WAJIB.filter((nama) => teks(env, nama) === '');
+  const kanalMentah = teks(env, 'CHANNEL').toLowerCase() || BAWAAN.CHANNEL;
+  const kanal = DAFTAR_KANAL.includes(kanalMentah) ? kanalMentah : null;
+  if (!kanal) masalah.push(`CHANNEL harus salah satu dari: ${DAFTAR_KANAL.join(', ')}`);
+
+  const wajib = [...(kanal ? VARIABEL_WAJIB_KANAL[kanal] : []), ...VARIABEL_WAJIB_UMUM];
+  const hilang = wajib.filter((nama) => teks(env, nama) === '');
   if (hilang.length > 0) {
     masalah.push(`Variabel wajib belum diisi: ${hilang.join(', ')}`);
   }
 
   const phoneNumberId = teks(env, 'WA_PHONE_NUMBER_ID');
-  if (phoneNumberId !== '' && !/^\d{5,30}$/.test(phoneNumberId)) {
-    masalah.push('WA_PHONE_NUMBER_ID harus berupa angka');
+  const apiVersion = teks(env, 'WA_API_VERSION') || BAWAAN.WA_API_VERSION;
+  if (kanal === 'whatsapp') {
+    if (phoneNumberId !== '' && !/^\d{5,30}$/.test(phoneNumberId)) {
+      masalah.push('WA_PHONE_NUMBER_ID harus berupa angka');
+    }
+    if (!/^v\d+\.\d+$/.test(apiVersion)) {
+      masalah.push('WA_API_VERSION harus berformat vNN.N, misalnya v25.0');
+    }
   }
 
-  const apiVersion = teks(env, 'WA_API_VERSION') || BAWAAN.WA_API_VERSION;
-  if (!/^v\d+\.\d+$/.test(apiVersion)) {
-    masalah.push('WA_API_VERSION harus berformat vNN.N, misalnya v25.0');
+  const botToken = teks(env, 'TELEGRAM_BOT_TOKEN');
+  const webhookSecret = teks(env, 'TELEGRAM_WEBHOOK_SECRET');
+  if (kanal === 'telegram') {
+    if (botToken !== '' && !/^\d{5,20}:[A-Za-z0-9_-]{30,64}$/.test(botToken)) {
+      masalah.push('TELEGRAM_BOT_TOKEN tidak berformat token BotFather (angka:huruf-acak)');
+    }
+    if (webhookSecret !== '' && !/^[A-Za-z0-9_-]{16,256}$/.test(webhookSecret)) {
+      masalah.push('TELEGRAM_WEBHOOK_SECRET harus 16-256 karakter berisi huruf, angka, _ atau -');
+    }
   }
 
   const sheetId = teks(env, 'SHEET_ID');
@@ -156,13 +178,17 @@ export function loadConfig(env = process.env) {
   }
 
   const config = {
-    wa: Object.freeze({
-      verifyToken: teks(env, 'WA_VERIFY_TOKEN'),
-      appSecret: teks(env, 'WA_APP_SECRET'),
-      accessToken: teks(env, 'WA_ACCESS_TOKEN'),
-      phoneNumberId,
-      apiVersion,
+    kanal,
+    ...(kanal === 'whatsapp' && {
+      wa: Object.freeze({
+        verifyToken: teks(env, 'WA_VERIFY_TOKEN'),
+        appSecret: teks(env, 'WA_APP_SECRET'),
+        accessToken: teks(env, 'WA_ACCESS_TOKEN'),
+        phoneNumberId,
+        apiVersion,
+      }),
     }),
+    ...(kanal === 'telegram' && { telegram: Object.freeze({ botToken, webhookSecret }) }),
     google: Object.freeze({ credentials: kredensial, sheetId, sheetTab }),
     faqCacheTtlSeconds: ttl,
     port,

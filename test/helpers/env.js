@@ -14,7 +14,22 @@ export const KREDENSIAL_UJI = {
   private_key: privateKey,
 };
 
-/** Environment lengkap dan valid untuk pengujian. */
+export const TOKEN_BOT_UJI = '123456789:AAHrahasiaTokenBotUjiYangPanjangSekali';
+export const RAHASIA_WEBHOOK_UJI = 'rahasia-webhook-telegram-uji-123';
+
+/** Environment lengkap dan valid untuk kanal Telegram. */
+export function envTelegramUji(tambahan = {}) {
+  return {
+    CHANNEL: 'telegram',
+    TELEGRAM_BOT_TOKEN: TOKEN_BOT_UJI,
+    TELEGRAM_WEBHOOK_SECRET: RAHASIA_WEBHOOK_UJI,
+    GOOGLE_SA_JSON: JSON.stringify(KREDENSIAL_UJI),
+    SHEET_ID: '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789',
+    ...tambahan,
+  };
+}
+
+/** Environment lengkap dan valid untuk pengujian (kanal WhatsApp). */
 export function envUji(tambahan = {}) {
   return {
     WA_VERIFY_TOKEN: 'token-verifikasi-uji',

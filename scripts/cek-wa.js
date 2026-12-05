@@ -14,7 +14,7 @@ if (!nomor) {
 }
 
 try {
-  const { wa } = loadConfig();
+  const { wa } = loadConfig({ ...process.env, CHANNEL: 'whatsapp' });
   const klien = createWaClient(wa);
   const hasil = await klien.sendText(nomor, sisa.join(' ') || 'Tes dari bot-kipk: koneksi WhatsApp Cloud API berhasil.');
   console.log(`Terkirim. ID pesan: ${hasil.messageId}`);

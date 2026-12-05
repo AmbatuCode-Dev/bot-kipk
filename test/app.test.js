@@ -46,7 +46,8 @@ describe('createApp', () => {
 
     await app.webhook(new Request('https://bot.contoh.id/api/webhook', { method: 'POST', headers: { 'x-hub-signature-256': tandatangani(body) }, body }));
 
-    expect(Object.keys(depsDiterima)).toEqual(['faqStore']);
+    expect(Object.keys(depsDiterima)).toEqual(['faqStore', 'kanal']);
+    expect(depsDiterima.kanal).toBe('whatsapp');
     expect(Object.keys(depsDiterima.faqStore)).toEqual(['getAll']);
     expect(Object.isFrozen(depsDiterima)).toBe(true);
     expect(await depsDiterima.faqStore.getAll()).toEqual([

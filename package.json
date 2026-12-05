@@ -2,7 +2,7 @@
   "name": "bot-kipk",
   "version": "0.1.0",
   "private": true,
-  "description": "Bot WhatsApp FAQ Forum KIP-Kuliah UNJ - Proyek Akhir Manajemen Proyek",
+  "description": "Bot FAQ Forum KIP-Kuliah UNJ (Telegram dan WhatsApp) - Proyek Akhir Manajemen Proyek",
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
@@ -11,8 +11,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch --env-file-if-exists=.env server.js",
+    "dev:telegram": "node --watch --env-file-if-exists=.env scripts/polling-telegram.js",
     "cek:sheets": "node --env-file-if-exists=.env scripts/cek-sheets.js",
     "cek:wa": "node --env-file-if-exists=.env scripts/cek-wa.js",
+    "telegram": "node --env-file-if-exists=.env scripts/telegram.js",
     "chat": "node scripts/chat.js",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest"
