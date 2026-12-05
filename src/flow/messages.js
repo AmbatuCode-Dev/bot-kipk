@@ -61,17 +61,45 @@ export const PENUTUP_JAWABAN = 'Ketik *menu* untuk melihat daftar pertanyaan lai
  * @param {{ jawaban: string }} faq item dari faqStore.getAll()
  * @returns {string}
  */
-export function formatJawaban(faq) {
+export function formatJawaban(faq, penutup = PENUTUP_JAWABAN) {
   const pemisah = '\n\n';
-  const ruangJawaban = BATAS_PANJANG - [...pemisah].length - [...PENUTUP_JAWABAN].length;
-  return `${batasiPanjang(faq.jawaban, ruangJawaban)}${pemisah}${PENUTUP_JAWABAN}`;
+  const ruangJawaban = BATAS_PANJANG - [...pemisah].length - [...penutup].length;
+  return `${batasiPanjang(faq.jawaban, ruangJawaban)}${pemisah}${penutup}`;
 }
 
-/** Isi harus sesuai data yang benar-benar dicatat sistem (log Dev A menyamarkan nomor). */
-export const NOTICE_PRIVASI =
-  'Bot ini hanya membaca pesanmu untuk mencarikan jawaban FAQ. Isi pesan tidak disimpan, dan nomor WhatsApp-mu hanya dicatat dalam bentuk yang sudah disamarkan untuk keperluan pemantauan sistem. Pesan tetap dikirim melalui layanan WhatsApp (Meta) sesuai kebijakan privasi WhatsApp.';
+/**
+ * Profil kanal tempat bot berjalan. Dev A memberi tahu kanalnya lewat
+ * deps.kanal ('whatsapp' atau 'telegram'); bila kosong dianggap WhatsApp.
+ * `tombol` menandakan kanal mendukung tombol yang bisa diklik.
+ */
+export const KANAL = Object.freeze({
+  whatsapp: Object.freeze({ nama: 'WhatsApp', pemilik: 'Meta', identitas: 'nomor WhatsApp-mu', tombol: false }),
+  telegram: Object.freeze({ nama: 'Telegram', pemilik: 'Telegram', identitas: 'ID akun Telegram-mu', tombol: true }),
+});
 
-const SALAM = 'Halo! Selamat datang di layanan FAQ Forum KIP-Kuliah UNJ.';
+/**
+ * @param {string} [id] isi deps.kanal
+ * @returns {typeof KANAL.whatsapp}
+ */
+export function profilKanal(id) {
+  return Object.hasOwn(KANAL, id ?? '') ? KANAL[id] : KANAL.whatsapp;
+}
+
+/**
+ * Isi harus sesuai data yang benar-benar dicatat sistem (log Dev A menyamarkan
+ * nomor atau ID akun pengirim).
+ * @param {typeof KANAL.whatsapp} [kanal]
+ * @returns {string}
+ */
+export function noticePrivasi(kanal = KANAL.whatsapp) {
+  const layanan = kanal.pemilik === kanal.nama ? kanal.nama : `${kanal.nama} (${kanal.pemilik})`;
+  return `Bot ini hanya membaca pesanmu untuk mencarikan jawaban FAQ. Isi pesan tidak disimpan, dan ${kanal.identitas} hanya dicatat dalam bentuk yang sudah disamarkan untuk keperluan pemantauan sistem. Pesan tetap dikirim melalui layanan ${layanan} sesuai kebijakan privasi ${kanal.nama}.`;
+}
+
+/** Notice privasi untuk WhatsApp, kanal bawaan. */
+export const NOTICE_PRIVASI = noticePrivasi();
+
+export const SALAM = 'Halo! Selamat datang di layanan FAQ Forum KIP-Kuliah UNJ.';
 const PENGANTAR_MENU = 'Ketik nomor pertanyaan di bawah ini, atau tulis pertanyaanmu langsung.';
 
 /**
@@ -89,7 +117,7 @@ export function pesanSapaan(faqs) {
 export const INFO_LAYANAN_HUMAS =
   'Kalau pertanyaanmu belum ada di daftar, silakan hubungi admin Humas Forum KIP-Kuliah UNJ.';
 
-const PEMBUKA_TIDAK_DIKENALI =
+export const PEMBUKA_TIDAK_DIKENALI =
   'Maaf, bot belum mengerti pertanyaanmu. Coba tulis dengan kata lain, atau ketik nomor pertanyaan dari daftar di bawah.';
 
 /**
