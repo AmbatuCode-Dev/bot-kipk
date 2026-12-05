@@ -1,14 +1,10 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { anonimkanNomor, ringkasError } from '../logger.js';
+import { anonimkanNomor } from '../logger.js';
 import { ekstrakPesan } from './payload.js';
+import { createPemroses, samaAman } from './pemroses.js';
 import { verifySignature } from './signature.js';
 
 const BATAS_BODY_BYTE = 1024 * 1024;
 const PANJANG_TANTANGAN_MAKS = 256;
-const PESAN_DARURAT = 'Maaf, sedang terjadi gangguan. Silakan coba lagi beberapa saat lagi.';
-
-/** Kode WaClientError untuk body yang ditolak sebelum dikirim, sehingga pesan darurat aman dikirim sebagai gantinya. */
-const KODE_BODY_DITOLAK = new Set(['BODY_KOSONG', 'BODY_TERLALU_PANJANG']);
 
 function respons(status, isi, header = {}) {
   return new Response(isi, {
@@ -20,13 +16,6 @@ function respons(status, isi, header = {}) {
       ...header,
     },
   });
-}
-
-/** Perbandingan string yang waktunya tidak bergantung pada letak karakter yang berbeda. */
-function samaAman(a, b) {
-  const hashA = createHash('sha256').update(a).digest();
-  const hashB = createHash('sha256').update(b).digest();
-  return timingSafeEqual(hashA, hashB);
 }
 
 /**
@@ -65,65 +54,15 @@ export function createWebhook({ config, handleMessage, deps, waClient, logger, p
     return respons(200, tantangan);
   }
 
-  async function prosesPesan(ctx) {
-    if (!penjagaDuplikat.tandai(ctx.messageId)) {
-      logger.info('pesan_duplikat', { messageId: ctx.messageId });
-      return;
-    }
-
-    const mulai = now();
-    const pengirim = anonimkanNomor(ctx.from, config.wa.appSecret);
-    let body;
-    let jalur = 'handler';
-
-    try {
-      const hasil = await handleMessage(Object.freeze({ ...ctx }), deps);
-      body = hasil?.body;
-      if (typeof body !== 'string' || body.trim() === '') {
-        throw new TypeError('handleMessage harus mengembalikan { body } berisi teks');
-      }
-    } catch (err) {
-      logger.error('handler_gagal', { messageId: ctx.messageId, pengirim, ...ringkasError(err) });
-      body = PESAN_DARURAT;
-      jalur = 'darurat';
-    }
-
-    await kirimBalasan(ctx, pengirim, body, jalur, mulai);
-  }
-
-  /**
-   * Mengirim balasan. Bila body ditolak sebelum sampai ke jaringan (kosong atau
-   * lebih dari 4096 karakter), mahasiswa menerima pesan darurat agar tidak
-   * dibiarkan tanpa jawaban. Kegagalan jaringan tidak dicoba lagi dengan pesan
-   * darurat, karena permintaan pertama bisa saja sudah terkirim.
-   */
-  async function kirimBalasan(ctx, pengirim, body, jalur, mulai) {
-    try {
-      await waClient.sendText(ctx.from, body);
-      logger.info('balasan_terkirim', { messageId: ctx.messageId, pengirim, tipe: ctx.type, jalur, durasiMs: now() - mulai });
-      return;
-    } catch (err) {
-      logger.error('balasan_gagal', { messageId: ctx.messageId, pengirim, jalur, ...ringkasError(err) });
-      if (jalur === 'darurat' || !KODE_BODY_DITOLAK.has(err?.code)) return;
-    }
-
-    try {
-      await waClient.sendText(ctx.from, PESAN_DARURAT);
-      logger.info('balasan_terkirim', { messageId: ctx.messageId, pengirim, tipe: ctx.type, jalur: 'darurat', durasiMs: now() - mulai });
-    } catch (err) {
-      logger.error('balasan_gagal', { messageId: ctx.messageId, pengirim, jalur: 'darurat', ...ringkasError(err) });
-    }
-  }
-
-  async function prosesSemua(daftarPesan) {
-    for (const ctx of daftarPesan) {
-      try {
-        await prosesPesan(ctx);
-      } catch (err) {
-        logger.error('proses_pesan_gagal', { messageId: ctx.messageId, ...ringkasError(err) });
-      }
-    }
-  }
+  const pemroses = createPemroses({
+    handleMessage,
+    deps,
+    kirim: (ctx, balasan) => waClient.sendText(ctx.from, balasan.body),
+    samarkan: (nomor) => anonimkanNomor(nomor, config.wa.appSecret),
+    logger,
+    penjagaDuplikat,
+    now,
+  });
 
   async function terima(request) {
     const panjangDeklarasi = Number(request.headers.get('content-length'));
@@ -155,7 +94,7 @@ export function createWebhook({ config, handleMessage, deps, waClient, logger, p
     const { pesan, dilewati } = ekstrakPesan(payload, config.wa.phoneNumberId);
     if (dilewati > 0) logger.warn('pesan_dilewati', { jumlah: dilewati });
 
-    const kerja = prosesSemua(pesan);
+    const kerja = pemroses.prosesSemua(pesan);
     if (!ackEarly) await kerja;
     return respons(200, 'OK');
   }
